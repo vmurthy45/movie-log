@@ -12,6 +12,8 @@ let editingId = null;
 let rangeSel = { kind: "all" };   // {kind:"all"} | {kind:"months",n} | {kind:"year",y}
 let currentTab = "log";
 let searchQ = "";
+let movieYearSel = "all";     // "all" | "2026" | …
+let movieRatingSel = "any";   // "any" | 1-5 | "none"
 
 function load() {
   try {
@@ -255,6 +257,9 @@ function startEdit(id) {
   $("#mDate").value = lastWatched(m);
   $("#eFirst").value = firstWatched(m);
   $("#eTimes").value = m.timesWatched;
+  $("#watchDatesHint").textContent = m.watches.length > 1
+    ? "Logged watch dates: " + m.watches.map(fmtNZDate).join(" · ")
+    : "";
   setStars(m.rating);
   renderPlatformChips(m.platform);
   $("#mNotes").value = m.notes || "";
@@ -266,29 +271,58 @@ function startEdit(id) {
 }
 
 /* ---------------- movies list ---------------- */
+function renderMovieFilters() {
+  const yb = $("#yearFilters");
+  yb.textContent = "";
+  for (const [label, v] of [["All years", "all"], ...dataYears().map((y) => [y, y])]) {
+    const btn = el("button", v === movieYearSel ? "on" : null, label);
+    btn.addEventListener("click", () => { movieYearSel = v; renderMovies(); });
+    yb.appendChild(btn);
+  }
+  const rb = $("#ratingFilters");
+  rb.textContent = "";
+  const rdefs = [["Any rating", "any"], ["5★", 5], ["4★", 4], ["3★", 3], ["2★", 2], ["1★", 1], ["No rating", "none"]];
+  for (const [label, v] of rdefs) {
+    const btn = el("button", v === movieRatingSel ? "on" : null, label);
+    btn.addEventListener("click", () => { movieRatingSel = v; renderMovies(); });
+    rb.appendChild(btn);
+  }
+}
+
+// When a year filter is on, sort/group by each movie's latest watch inside that year.
+function displayDate(m) {
+  if (movieYearSel === "all") return lastWatched(m);
+  return m.watches.filter((d) => d.slice(0, 4) === movieYearSel).pop();
+}
+
 function renderMovies() {
+  renderMovieFilters();
   const box = $("#moviesList");
   box.textContent = "";
   const q = normTitle(searchQ);
   const list = movies
     .filter((m) => !q || normTitle(m.title).includes(q))
-    .sort((a, b) => lastWatched(b).localeCompare(lastWatched(a)) || a.title.localeCompare(b.title));
+    .filter((m) => movieYearSel === "all" || m.watches.some((d) => d.slice(0, 4) === movieYearSel))
+    .filter((m) => movieRatingSel === "any" ||
+      (movieRatingSel === "none" ? m.rating == null : m.rating === movieRatingSel))
+    .sort((a, b) => displayDate(b).localeCompare(displayDate(a)) || a.title.localeCompare(b.title));
   const rated = movies.filter((m) => m.rating != null).length;
   const totalWatches = movies.reduce((s, m) => s + m.timesWatched, 0);
+  const filtered = q || movieYearSel !== "all" || movieRatingSel !== "any";
   $("#moviesSummary").textContent = movies.length
-    ? `${movies.length} movies · ${fmtInt(totalWatches)} watches · ${rated} rated` + (q ? ` · showing ${list.length}` : "")
+    ? `${movies.length} movies · ${fmtInt(totalWatches)} watches · ${rated} rated` + (filtered ? ` · showing ${list.length}` : "")
     : "";
   if (!movies.length) {
     box.appendChild(el("div", "empty", "No movies yet — log your first one."));
     return;
   }
   if (!list.length) {
-    box.appendChild(el("div", "empty", "No titles match your search."));
+    box.appendChild(el("div", "empty", "No titles match these filters."));
     return;
   }
   let month = "";
   for (const m of list) {
-    const mk = lastWatched(m).slice(0, 7);
+    const mk = displayDate(m).slice(0, 7);
     if (mk !== month) {
       month = mk;
       const [y, mo] = mk.split("-");

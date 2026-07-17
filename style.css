@@ -139,6 +139,8 @@ h3 .sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted)
   font: inherit; font-size: 13px; padding: 6px 13px; border-radius: 999px; cursor: pointer;
 }
 .filters button.on { background: var(--series-1); border-color: var(--series-1); color: #fff; font-weight: 600; }
+.filters.tight { margin: 0 0 8px; }
+.filters.tight button { font-size: 12.5px; padding: 5px 11px; }
 
 /* ---------- form ---------- */
 .field { margin-bottom: 13px; }

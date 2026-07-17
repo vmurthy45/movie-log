@@ -1,5 +1,5 @@
 /* Movie Log service worker — precache the app shell so it opens with zero signal. */
-const CACHE = "movielog-v2";
+const CACHE = "movielog-v3";
 const ASSETS = [
   "./",
   "./index.html",
